@@ -330,10 +330,71 @@ document.getElementById("urun-formu")
         await urunleriGetir();
     });
 
-document.getElementById("cikis-yap")
-    .addEventListener("click", async function() {
-        await supabaseClient.auth.signOut();
-        location.reload();
+document.getElementById("urun-formu")
+    .addEventListener("submit", async function(event) {
+        event.preventDefault();
+
+        const kategori_id =
+            Number(document.getElementById("kategori").value);
+
+        const ad =
+            document.getElementById("urun-adi").value;
+
+        const fiyat =
+            Number(document.getElementById("urun-fiyat").value);
+
+        const dosya =
+            document.getElementById("urun-gorsel").files[0];
+
+        let gorsel_url = null;
+
+        if (dosya) {
+            if (!dosya.type.startsWith("image/")) {
+                urunMesaj.textContent = "Lütfen resim dosyası seçin.";
+                return;
+            }
+
+            const dosyaAdi = Date.now() + "-" +
+                dosya.name.replace(/[^a-zA-Z0-9._-]/g, "_");
+
+            const { error: yuklemeHatasi } = await supabaseClient
+                .storage
+                .from("urun-gorselleri")
+                .upload(dosyaAdi, dosya);
+
+            if (yuklemeHatasi) {
+                urunMesaj.textContent =
+                    "Fotoğraf yüklenemedi: " + yuklemeHatasi.message;
+                return;
+            }
+
+            const { data: urlData } = supabaseClient
+                .storage
+                .from("urun-gorselleri")
+                .getPublicUrl(dosyaAdi);
+
+            gorsel_url = urlData.publicUrl;
+        }
+
+        const { error } = await supabaseClient
+            .from("urunler")
+            .insert({
+                kategori_id: kategori_id,
+                ad: ad,
+                fiyat: fiyat,
+                mevcut: true,
+                gorsel_url: gorsel_url
+            });
+
+        if (error) {
+            urunMesaj.textContent = "Hata: " + error.message;
+            return;
+        }
+
+        urunMesaj.textContent = "Ürün eklendi!";
+        this.reset();
+
+        await urunleriGetir();
     });
 
 yetkiKontrol();
