@@ -1,3 +1,4 @@
+
 const SUPABASE_URL = "https://moaapgvuvvgwsvloiril.supabase.co";
 const SUPABASE_KEY = "sb_publishable_Q0idxR5yVgTSIcDEu8ISVg_ixdZAGVj";
 
@@ -10,7 +11,6 @@ const girisBolumu = document.getElementById("giris-bolumu");
 const yonetimBolumu = document.getElementById("yonetim-bolumu");
 const mesaj = document.getElementById("mesaj");
 const urunMesaj = document.getElementById("urun-mesaj");
-const kategoriMesaj = document.getElementById("kategori-mesaj");
 
 async function yetkiKontrol() {
     const { data: { session } } =
@@ -83,115 +83,7 @@ async function kategorileriGetir() {
         secenek.textContent = kategori.ad;
         secim.appendChild(secenek);
     });
-
-    await kategoriListesiniGetir();
 }
-
-async function kategoriListesiniGetir() {
-    const liste = document.getElementById("kategori-listesi");
-    const { data, error } = await supabaseClient
-        .from("kategoriler")
-        .select("*")
-        .order("sira");
-
-    if (error) {
-        liste.textContent = "Kategoriler yüklenemedi: " + error.message;
-        return;
-    }
-
-    liste.innerHTML = "";
-
-    data.forEach(kategori => {
-        const alan = document.createElement("div");
-        const bilgi = document.createElement("p");
-        bilgi.textContent = kategori.ad;
-
-        const duzenleButonu = document.createElement("button");
-        duzenleButonu.textContent = "Adını Değiştir";
-        duzenleButonu.onclick = async function() {
-            const yeniAd = prompt("Yeni kategori adını girin:", kategori.ad);
-            if (yeniAd === null || yeniAd.trim() === "") return;
-
-            const { error } = await supabaseClient
-                .from("kategoriler")
-                .update({ ad: yeniAd.trim() })
-                .eq("id", kategori.id);
-
-            if (error) {
-                alert("Kategori adı değiştirilemedi: " + error.message);
-            } else {
-                await kategorileriGetir();
-                await urunleriGetir();
-            }
-        };
-
-        const silButonu = document.createElement("button");
-        silButonu.textContent = "Kategoriyi Sil";
-        silButonu.onclick = async function() {
-            const { data: urunler, error: urunHatasi } = await supabaseClient
-                .from("urunler")
-                .select("id")
-                .eq("kategori_id", kategori.id)
-                .limit(1);
-
-            if (urunHatasi) {
-                alert("Ürünler kontrol edilemedi: " + urunHatasi.message);
-                return;
-            }
-
-            if (urunler.length > 0) {
-                alert("Bu kategoride ürünler var. Önce bu kategorideki ürünleri silmelisiniz veya başka kategoriye taşımalısınız. Ürünlerinizin yanlışlıkla silinmemesi için kategori silinmedi.");
-                return;
-            }
-
-            if (!confirm(kategori.ad + " kategorisi silinsin mi?")) return;
-
-            const { error } = await supabaseClient
-                .from("kategoriler")
-                .delete()
-                .eq("id", kategori.id);
-
-            if (error) {
-                alert("Kategori silinemedi: " + error.message);
-            } else {
-                await kategorileriGetir();
-            }
-        };
-
-        alan.appendChild(bilgi);
-        alan.appendChild(duzenleButonu);
-        alan.appendChild(silButonu);
-        liste.appendChild(alan);
-    });
-}
-
-document.getElementById("kategori-formu")
-    .addEventListener("submit", async function(event) {
-        event.preventDefault();
-
-        const ad = document.getElementById("kategori-adi").value.trim();
-
-        if (!ad) {
-            kategoriMesaj.textContent = "Kategori adı girin.";
-            return;
-        }
-
-        kategoriMesaj.textContent = "Kategori ekleniyor...";
-
-        const { error } = await supabaseClient
-            .from("kategoriler")
-            .insert({ ad: ad });
-
-        if (error) {
-            kategoriMesaj.textContent = "Hata: " + error.message;
-            return;
-        }
-
-        kategoriMesaj.textContent = "Kategori eklendi!";
-        this.reset();
-
-        await kategorileriGetir();
-    });
 
 async function urunleriGetir() {
     const liste = document.getElementById("urun-listesi");
@@ -288,6 +180,109 @@ async function urunleriGetir() {
             }
         };
 
+
+        const fotografDegistirButonu = document.createElement("button");
+fotografDegistirButonu.textContent = urun.gorsel_url
+    ? "Fotoğrafı Değiştir"
+    : "Fotoğraf Ekle";
+
+fotografDegistirButonu.onclick = function() {
+    const dosyaSec = document.createElement("input");
+    dosyaSec.type = "file";
+    dosyaSec.accept = "image/*";
+
+    dosyaSec.onchange = async function() {
+        const yeniDosya = dosyaSec.files[0];
+
+        if (!yeniDosya) return;
+
+        if (!yeniDosya.type.startsWith("image/")) {
+            alert("Lütfen bir resim dosyası seçin.");
+            return;
+        }
+
+        const dosyaAdi =
+            Date.now() + "-" +
+            yeniDosya.name.replace(/[^a-zA-Z0-9._-]/g, "_");
+
+        const { error: yuklemeHatasi } = await supabaseClient
+            .storage
+            .from("urun-gorselleri")
+            .upload(dosyaAdi, yeniDosya);
+
+        if (yuklemeHatasi) {
+            alert("Fotoğraf yüklenemedi: " + yuklemeHatasi.message);
+            return;
+        }
+
+        const { data: urlData } = supabaseClient
+            .storage
+            .from("urun-gorselleri")
+            .getPublicUrl(dosyaAdi);
+
+        const { error: guncellemeHatasi } = await supabaseClient
+            .from("urunler")
+            .update({ gorsel_url: urlData.publicUrl })
+            .eq("id", urun.id);
+
+        if (guncellemeHatasi) {
+            alert("Fotoğraf güncellenemedi: " + guncellemeHatasi.message);
+            return;
+        }
+
+        alert("Ürün fotoğrafı kaydedildi!");
+        await urunleriGetir();
+    };
+
+    dosyaSec.click();
+};
+
+alan.appendChild(fotografDegistirButonu);
+
+if (urun.gorsel_url) {
+    const fotografSilButonu = document.createElement("button");
+    fotografSilButonu.textContent = "Fotoğrafı Sil";
+
+    fotografSilButonu.onclick = async function() {
+        if (!confirm(urun.ad + " ürününün fotoğrafı silinsin mi?")) return;
+
+        const dosyaYolu = decodeURIComponent(
+            urun.gorsel_url.split("/urun-gorselleri/")[1].split("?")[0]
+        );
+
+        const { error: silmeHatasi } = await supabaseClient
+            .storage
+            .from("urun-gorselleri")
+            .remove([dosyaYolu]);
+
+        if (silmeHatasi) {
+            alert("Fotoğraf silinemedi: " + silmeHatasi.message);
+            return;
+        }
+
+        const { error: guncellemeHatasi } = await supabaseClient
+            .from("urunler")
+            .update({ gorsel_url: null })
+            .eq("id", urun.id);
+
+        if (guncellemeHatasi) {
+            alert("Ürün kaydı güncellenemedi: " + guncellemeHatasi.message);
+            return;
+        }
+
+        await urunleriGetir();
+    };
+
+    alan.appendChild(fotografSilButonu);
+}
+  
+
+
+
+
+
+
+
         alan.appendChild(bilgi);
         alan.appendChild(fiyatButonu);
         alan.appendChild(durumButonu);
@@ -297,38 +292,6 @@ async function urunleriGetir() {
     });
 }
 
-document.getElementById("urun-formu")
-    .addEventListener("submit", async function(event) {
-        event.preventDefault();
-
-        const kategori_id =
-            Number(document.getElementById("kategori").value);
-
-        const ad =
-            document.getElementById("urun-adi").value;
-
-        const fiyat =
-            Number(document.getElementById("urun-fiyat").value);
-
-        const { error } = await supabaseClient
-            .from("urunler")
-            .insert({
-                kategori_id: kategori_id,
-                ad: ad,
-                fiyat: fiyat,
-                mevcut: true
-            });
-
-        if (error) {
-            urunMesaj.textContent = "Hata: " + error.message;
-            return;
-        }
-
-        urunMesaj.textContent = "Ürün eklendi!";
-        this.reset();
-
-        await urunleriGetir();
-    });
 
 document.getElementById("urun-formu")
     .addEventListener("submit", async function(event) {
@@ -350,12 +313,12 @@ document.getElementById("urun-formu")
 
         if (dosya) {
             if (!dosya.type.startsWith("image/")) {
-                urunMesaj.textContent = "Lütfen resim dosyası seçin.";
+                urunMesaj.textContent = "Lütfen bir resim dosyası seçin.";
                 return;
             }
 
-            const dosyaAdi = Date.now() + "-" +
-                dosya.name.replace(/[^a-zA-Z0-9._-]/g, "_");
+            const dosyaAdi =
+                Date.now() + "-" + dosya.name.replace(/[^a-zA-Z0-9._-]/g, "_");
 
             const { error: yuklemeHatasi } = await supabaseClient
                 .storage
@@ -367,6 +330,7 @@ document.getElementById("urun-formu")
                     "Fotoğraf yüklenemedi: " + yuklemeHatasi.message;
                 return;
             }
+
 
             const { data: urlData } = supabaseClient
                 .storage
@@ -395,6 +359,13 @@ document.getElementById("urun-formu")
         this.reset();
 
         await urunleriGetir();
+    });
+
+
+    document.getElementById("cikis-yap")
+    .addEventListener("click", async function() {
+        await supabaseClient.auth.signOut();
+        location.reload();
     });
 
 yetkiKontrol();
