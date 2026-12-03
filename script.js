@@ -61,22 +61,39 @@ async function menuGetir() {
         );
 
         kategoriUrunleri.forEach(urun => {
-            const urunAlani = document.createElement("div");
+    const urunAlani = document.createElement("div");
 
-            const urunAdi = document.createElement("h3");
-            urunAdi.textContent = urun.ad;
+    // Ürün adı ve fiyatı
+    const metinAlani = document.createElement("div");
 
-            const fiyat = document.createElement("p");
-            fiyat.textContent = Number(urun.fiyat).toFixed(2) + " TL";
+    const urunAdi = document.createElement("h3");
+    urunAdi.textContent = urun.ad;
 
-            urunAlani.appendChild(urunAdi);
-            urunAlani.appendChild(fiyat);
+    const fiyat = document.createElement("p");
+    fiyat.textContent = Number(urun.fiyat).toFixed(2) + " TL";
 
-            kategoriBolumu.appendChild(urunAlani);
+    metinAlani.appendChild(urunAdi);
+    metinAlani.appendChild(fiyat);
+
+    urunAlani.appendChild(metinAlani);
+
+    // Ürün fotoğrafı
+    if (urun.gorsel_url) {
+        const urunGorseli = document.createElement("img");
+        urunGorseli.src = urun.gorsel_url;
+        urunGorseli.alt = urun.ad;
+        urunGorseli.className = "urun-gorseli";
+
+        urunAlani.appendChild(urunGorseli);
+    }
+
+    kategoriBolumu.appendChild(urunAlani);
         });
 
         menuContainer.appendChild(kategoriBolumu);
     });
 }
+
+menuGetir();
 
 menuGetir();
